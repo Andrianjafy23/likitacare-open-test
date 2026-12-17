@@ -59,4 +59,4 @@ Add focused tests for sequence-gap reporting, alarm transitions and acknowledgem
 
 ## AI use
 
-See [`AI_USAGE.md`](AI_USAGE.md). Generated code must be reviewed and understood before submission.
+codex tree
