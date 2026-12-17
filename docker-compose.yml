@@ -29,5 +29,32 @@ services:
       - "8080:8080" # HTTP: /health, /monitors
     # The image has its own healthcheck on GET /health.
 
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_PORT: 3000
+      DATABASE_URL: postgresql://${DB_USER:-starter}:${DB_PASSWORD:-starter}@db:5432/${DB_NAME:-starter}
+      MQTT_URL: mqtt://simulator:1883
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      simulator:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4200:4200"
+    depends_on:
+      - api
+
 volumes:
   db-data:

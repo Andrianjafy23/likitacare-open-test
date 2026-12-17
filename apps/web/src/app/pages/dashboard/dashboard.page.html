@@ -9,7 +9,47 @@
   }
 </section>
 
+<section class="status stream" [attr.data-state]="realtime.connected() ? 'online' : 'offline'" role="status">
+  {{ realtime.connected() ? 'Flux temps réel connecté' : 'Reconnexion au flux temps réel…' }}
+</section>
+
+@if (activeAlarms().length > 0) {
+  <section class="alarm-summary" role="alert" aria-live="assertive">
+    <strong>Alarme(s) active(s) : {{ activeAlarms().length }}</strong>
+    @for (alarm of activeAlarms(); track alarm.alertId) {
+      <p>{{ alarm.deviceId }} · {{ alarm.message }}</p>
+    }
+  </section>
+}
+
 <section class="monitors">
-  <h2>Moniteurs</h2>
-  <p class="empty">Aucun moniteur connecté pour le moment.</p>
+  <div class="section-heading">
+    <div><h2>Surveillance des patients</h2><p>Valeurs reçues en direct des moniteurs</p></div>
+    <span>{{ monitors().length }} moniteur(s)</span>
+  </div>
+  @if (loading()) { <p class="empty">Chargement des moniteurs…</p> }
+  @else if (failed()) { <p class="empty" role="alert">Un incident est survenu, réessayez plus tard ou contactez le support.</p> }
+  @else if (monitors().length === 0) { <p class="empty">Aucun moniteur connecté pour le moment.</p> }
+  @else {
+    <div class="monitor-grid">
+      @for (monitor of monitors(); track monitor.deviceId) {
+        @let value = latest(monitor);
+        <article class="monitor-card" [class.has-alarm]="hasAlarm(monitor.deviceId)">
+          <header><div><h3>{{ monitor.patientId }}</h3><p>{{ monitor.deviceId }}</p></div>
+            @if (hasAlarm(monitor.deviceId)) { <span class="alarm-tag">⚠ Alarme active</span> }
+            @else if (isOnline(monitor)) { <span class="stable-tag">● En ligne</span> }
+            @else { <span class="offline-tag">○ Hors ligne</span> }
+          </header>
+          <div class="values">
+            <div><span>SpO₂</span><strong>{{ value?.spo2?.value ?? '—' }}<small>{{ value?.spo2?.unit ?? '%' }}</small></strong></div>
+            <div><span>Température</span><strong>{{ value?.temperature?.value ?? '—' }}<small>{{ value?.temperature?.unit ?? '°C' }}</small></strong></div>
+          </div>
+          <footer>
+            @if (value) { <span>Scénario : {{ value.scenario }}</span><span>Mesure #{{ value.sequence }}</span> }
+            @else { <span>Aucune mesure reçue</span> }
+          </footer>
+        </article>
+      }
+    </div>
+  }
 </section>

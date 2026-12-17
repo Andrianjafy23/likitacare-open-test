@@ -1,5 +1,11 @@
 <header class="topbar">
   <h1>Surveillance des patients</h1>
+  <div class="sound-control" aria-live="polite">
+    <span>{{ sound.soundLabel() }}</span>
+    @if (!sound.enabled()) { <button type="button" (click)="sound.activate()">Activer le son</button> }
+    @else if (sound.mutedUntil()) { <button type="button" disabled>Son coupé · {{ sound.remainingSeconds() }} s</button> }
+    @else { <button type="button" (click)="sound.muteForTwoMinutes()">Couper le son 2 min</button> }
+  </div>
 </header>
 <main class="content">
   <router-outlet />

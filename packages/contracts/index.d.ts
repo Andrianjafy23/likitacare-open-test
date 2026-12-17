@@ -80,3 +80,30 @@ export type Command =
   | { command: 'set-threshold'; parameter: Parameter; operator: Operator; value: number }
   | { command: 'remove-threshold'; parameter: Parameter; operator: Operator }
   | { command: 'set-scenario'; scenario: ScenarioName };
+
+export interface MonitorSummary {
+  deviceId: string;
+  patientId: string;
+  latest: VitalsMessage | null;
+  lastSeenAt: string | null;
+  online: boolean;
+}
+
+export interface MeasurementEvent {
+  type: 'measurement';
+  data: VitalsMessage;
+  receivedAt: string;
+}
+
+export interface AlarmDto extends AlertMessage {
+  acknowledgedAt: string | null;
+  acknowledgedBy: string | null;
+  acknowledgementReason: string | null;
+}
+
+export interface AlarmEvent {
+  type: 'alarm';
+  data: AlarmDto;
+}
+
+export type RealtimeEvent = MeasurementEvent | AlarmEvent;

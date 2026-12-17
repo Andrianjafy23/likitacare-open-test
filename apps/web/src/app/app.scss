@@ -1,3 +1,5 @@
+@use '../styles/tokens' as t;
+
 :host {
   display: block;
   min-height: 100vh;
@@ -12,3 +14,7 @@
   h1 { margin: 0; font-size: 1.25rem; }
 }
 .content { padding: 1.5rem; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: t.$space-3; }
+.sound-control { display: flex; align-items: center; gap: t.$space-2; font-size: t.$font-size-sm; }
+.sound-control button { border: 1px solid var(--color-border); border-radius: t.$radius-sm; background: var(--color-surface); padding: t.$space-2 t.$space-3; cursor: pointer; }
+@media (max-width: 600px) { .topbar { align-items: flex-start; flex-direction: column; } }

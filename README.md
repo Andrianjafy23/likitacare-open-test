@@ -1,127 +1,62 @@
-# Starter : supervision des constantes vitales
+# Patient Vital Signs Monitoring
 
-Monorepo de départ commun à nos exercices techniques : une API **NestJS** et une application web
-**Angular**, avec **PostgreSQL** et un **simulateur de moniteurs** (broker MQTT inclus), le tout
-prêt à lancer en local.
+NestJS and Angular starter for a real-time patient monitoring exercise. The monitor simulator publishes synthetic SpO2, temperature and alert messages over MQTT; PostgreSQL stores received records, REST serves history and commands, and SSE streams persisted updates to the web client.
 
-> **Ce que vous devez faire est décrit dans l'énoncé reçu par e-mail.** Ce dépôt ne fait que
-> fournir l'environnement de départ : suivez votre énoncé, il prime sur ce README.
+## Run with Docker Compose
 
-État actuel : l'API expose seulement `GET /api/health`, le web affiche l'état de l'API, et aucune
-connexion MQTT ni accès à la base de données n'est encore en place.
-
-## Démarrage en 5 minutes
-
-Prérequis : **Node.js 24+** (avec npm 11) et **Docker** (avec Docker Compose).
+Requirements: Docker Engine or Docker Desktop with Compose.
 
 ```bash
-cp .env.example .env          # 1. configuration (les valeurs par défaut fonctionnent)
-npm ci                        # 2. dépendances
-docker compose up -d          # 3. PostgreSQL + simulateur de moniteurs
-npm run check-env             # 4. vérifie Node, Docker, la base, le broker et l'arrivée des données
-npm run dev                   # 5. API + web, avec rechargement automatique
+docker compose up --build
 ```
 
-Ouvrez http://localhost:4200 : la page doit afficher « Serveur connecté ».
+Open <http://localhost:4200>. Compose starts PostgreSQL, the MQTT simulator, the API and the Angular development server. The API applies Drizzle migrations before it starts.
 
-### Ports
+## Run locally
 
-| Service | Adresse | Rôle |
-|---|---|---|
-| Web (Angular) | http://localhost:4200 | Interface ; `/api` est transmis à l'API |
-| API (NestJS) | http://localhost:3000/api/health | Votre backend |
-| PostgreSQL | `localhost:5432` (starter / starter / starter) | Votre base |
-| Broker MQTT (TCP) | `mqtt://localhost:1883` | Données, alarmes, commandes |
-| Broker MQTT (WebSocket) | `ws://localhost:9001` | Même broker, pour un navigateur |
-| Simulateur (HTTP) | http://localhost:8080/monitors | État des 5 moniteurs, pour déboguer |
+Requirements: Node.js 24+, npm 11+, Docker Compose.
 
-### Exemple de message
-
-Chaque moniteur publie toutes les 200 ms sur `monitors/MON-001/vitals` :
-
-```json
-{
-  "deviceId": "MON-001",
-  "patientId": "PAT-0001",
-  "sequence": 1042,
-  "timestamp": "2026-12-09T10:15:30.200Z",
-  "scenario": "normal",
-  "spo2": { "value": 97, "unit": "%" },
-  "temperature": { "value": 36.9, "unit": "°C" }
-}
+```bash
+cp .env.example .env
+npm ci
+docker compose up -d db simulator
+npm run check-env
+npm run db:migrate -w @starter/api
+npm run dev
 ```
 
-Les alarmes arrivent sur `monitors/{deviceId}/alerts` et les commandes partent sur
-`monitors/{deviceId}/commands`. Tous les messages, commandes et scénarios
-sont décrits dans [`docs/SIMULATEUR.md`](docs/SIMULATEUR.md).
+Open <http://localhost:4200>. The local web proxy targets the API at `localhost:3000`.
 
-## Contenu
+## Architecture and decisions
 
-```
-apps/
-  api/   NestJS 12, configuration par variables d'environnement, filtre d'erreurs générique, GET /api/health
-  web/   Angular 22 (standalone, signals, zoneless), page d'accueil vide, proxy /api -> API
-         src/styles/    thème des maquettes : variables SCSS et CSS (couleurs, typographie, espacements)
-         public/sounds/ sons d'alarme (alarm-critical.wav, alarm-technical.wav), servis sous /sounds/
-packages/
-  contracts/   types TypeScript des messages MQTT et des topics (@starter/contracts)
-docs/
-  SIMULATEUR.md   documentation du simulateur : topics, messages, commandes, scénarios
-scripts/
-  check-env.mjs   vérification de l'environnement (npm run check-env)
-docker-compose.yml   PostgreSQL 17 + simulateur de moniteurs
-.env.example         configuration (copier en .env, ne jamais commiter .env)
-```
+See [`docs/architecture.md`](docs/architecture.md) for the flow diagram and delivery limitations. PostgreSQL is the source of truth. The API validates MQTT payloads, writes measurements and alert events idempotently, then emits SSE events. Commands use REST to reach MQTT. Drizzle ORM and SQL migrations make keys and indexes explicit.
 
-### Types des messages : `@starter/contracts`
+The simulator sends non-retained MQTT messages. Persistent MQTT sessions and QoS 1 support redelivery, but cannot recover messages the broker did not queue while the API was unavailable. See the architecture note for the exact guarantee and sequence reset behavior.
 
-Utilisables dans l'API comme dans le web, pour ne pas se tromper de format :
+## API
 
-```ts
-import { topics, type VitalsMessage, type AlertMessage, type Command } from '@starter/contracts';
+- `GET /api/health` — API health.
+- `GET /api/monitors` — known monitors and latest values.
+- `GET /api/monitors/:id/measurements?from=<ISO>&to=<ISO>&limit=500&before=<ISO>` — time-bounded history, newest first with cursor pagination.
+- `GET /api/alarms` — alarm state and acknowledgement details.
+- `POST /api/alarms/:id/acknowledge` — JSON `{ "by": "Caregiver", "reason": "..." }`.
+- `POST /api/monitors/:id/commands` — validated simulator command.
+- `GET /api/stream` — SSE stream of persisted measurements and alarms.
 
-topics.allVitals;            // 'monitors/+/vitals'
-topics.commands('MON-002');  // 'monitors/MON-002/commands'
-```
+## Useful commands
 
-Le paquet ne contient que des types et des noms de topics, aucun client MQTT.
-
-### Thème des maquettes
-
-Les couleurs, la typographie et les espacements des maquettes sont dans
-`apps/web/src/styles/_tokens.scss`, et disponibles en variables CSS (`var(--color-alarm)`) :
-
-```scss
-@use 'tokens' as t;
-
-.card { padding: t.$space-4; border-radius: t.$radius-md; }
-.card--alarm { border-color: var(--color-alarm); }
-```
-
-Ils sont modifiables librement.
-
-## Commandes utiles
-
-| Commande | Rôle |
+| Command | Purpose |
 |---|---|
-| `npm run dev` | Lance l'API et le web ensemble (rechargement automatique) |
-| `npm run check-env` | Vérifie l'environnement (Node, Docker, base, broker, données) |
-| `npm run build` | Build de l'API et du web |
-| `npm run lint` | Lint de l'API |
-| `npm test` | Tests unitaires API + web |
-| `npm run test:e2e` | Tests e2e de l'API |
-| `docker compose logs -f simulator` | Journaux du simulateur |
+| `npm run check-env` | Check local tools, PostgreSQL, MQTT and simulator traffic |
+| `npm run db:generate -w @starter/api` | Generate a migration after schema changes |
+| `npm run db:migrate -w @starter/api` | Apply database migrations |
+| `npm run build -w @starter/api` | Build the NestJS API |
+| `npm test` | Run the starter's API and web tests |
 
-Vous pouvez aussi lancer chaque application séparément : `npm run start:api` puis
-`npm run start:web`. Si l'API n'est pas démarrée, la page affiche le message d'incident et la
-console Angular affiche `http proxy error ... ECONNREFUSED`.
+## Next steps
 
-## Conventions déjà en place
+Add focused tests for sequence-gap reporting, alarm transitions and acknowledgement. Extend the French dashboard with live charts, threshold editing and detailed patient history. Exercise API, database and broker restarts against the actual simulator before claiming stronger delivery guarantees.
 
-- **Base de données** : PostgreSQL est fourni par `docker-compose.yml` et les paramètres de
-  connexion sont dans `.env.example` (`DB_*` ou `DATABASE_URL`). Aucun ORM ni driver n'est
-  installé : le choix est libre.
-- **Erreurs** : une erreur inattendue renvoie un message générique et un `correlationId` ; le
-  détail va uniquement dans les logs du serveur (`apps/api/src/common/all-exceptions.filter.ts`).
-- Le code, les commentaires et la documentation technique sont **en anglais** ; l'interface
-  utilisateur est **en français**.
+## AI use
+
+See [`AI_USAGE.md`](AI_USAGE.md). Generated code must be reviewed and understood before submission.
