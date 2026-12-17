@@ -1,0 +1,1 @@
+CREATE INDEX "alarm_events_alert_state_idx" ON "alarm_events" USING btree ("alert_id","state");

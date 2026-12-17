@@ -37,7 +37,7 @@ The simulator sends non-retained MQTT messages. Persistent MQTT sessions and QoS
 
 - `GET /api/health` — API health.
 - `GET /api/monitors` — known monitors and latest values.
-- `GET /api/monitors/:id/measurements?from=<ISO>&to=<ISO>&limit=500&before=<ISO>` — time-bounded history, newest first with cursor pagination.
+- `GET /api/monitors/:id/measurements?from=<ISO>&to=<ISO>&limit=500&before=<cursor>` — time-bounded history, chronological pages with an opaque cursor returned as `nextCursor`.
 - `GET /api/alarms` — alarm state and acknowledgement details.
 - `POST /api/alarms/:id/acknowledge` — JSON `{ "by": "Caregiver", "reason": "..." }`.
 - `POST /api/monitors/:id/commands` — validated simulator command.

@@ -22,4 +22,4 @@ export const alarms = pgTable('alarms', {
 
 export const alarmEvents = pgTable('alarm_events', {
   id: text('id').primaryKey(), alertId: text('alert_id').notNull().references(() => alarms.alertId), state: text('state').notNull(), occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(), payload: jsonb('payload').notNull(),
-});
+}, (table) => [index('alarm_events_alert_state_idx').on(table.alertId, table.state)]);

@@ -1,20 +1,29 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
+import { DATABASE, type AppDatabase } from '../database/database.module.js';
+import { MqttClientService } from '../mqtt/mqtt-client.service.js';
 
 export interface HealthStatus {
-  status: 'ok';
+  status: 'ok' | 'degraded';
   uptimeSeconds: number;
   timestamp: string;
+  dependencies: { database: 'ok' | 'unavailable'; mqtt: 'ok' | 'unavailable' };
 }
 
 @Controller('health')
 export class HealthController {
-  // Reports that the process is up. It does not check any dependency yet.
+  constructor(@Inject(DATABASE) private readonly connection: { db: AppDatabase }, private readonly mqtt: MqttClientService) {}
+
   @Get()
-  check(): HealthStatus {
+  async check(): Promise<HealthStatus> {
+    let database: HealthStatus['dependencies']['database'] = 'ok';
+    try { await this.connection.db.execute(sql`select 1`); } catch { database = 'unavailable'; }
+    const mqtt = this.mqtt.connected ? 'ok' : 'unavailable';
     return {
-      status: 'ok',
+      status: database === 'ok' && mqtt === 'ok' ? 'ok' : 'degraded',
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
+      dependencies: { database, mqtt },
     };
   }
 }

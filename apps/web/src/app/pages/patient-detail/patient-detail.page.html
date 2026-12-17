@@ -9,8 +9,8 @@
     <button class="secondary" type="button" (click)="send('start')">Reprendre</button>
   </section>
   <section class="alert-banner" [class.clear]="!alarms().length">
-    <strong>{{ alarms().length ? 'Alarme en cours' : 'Aucune alarme active' }}</strong>
-    @if (alarms().length) { <span>{{ alarms()[0].message }} · depuis {{ alarms()[0].timestamp | date:'HH:mm:ss' }}</span><button type="button" (click)="selectedAlarm.set(alarms()[0])">Acquitter…</button> }
+    <strong>{{ activeAlarms().length ? 'Alarme en cours' : 'Aucune alarme active' }}</strong>
+    @if (activeAlarms().length) { <span>{{ activeAlarms()[0].message }} · depuis {{ (activeAlarms()[0].raisedAt ?? activeAlarms()[0].timestamp) | date:'HH:mm:ss' }}</span>@if (!activeAlarms()[0].acknowledgedAt) { <button type="button" (click)="selectedAlarm.set(activeAlarms()[0])">Acquitter…</button> } }
   </section>
   <div class="toolbar"><div class="periods" aria-label="Période affichée">@for (minutes of [1, 15, 60]; track minutes) { <button type="button" [class.selected]="period() === minutes" (click)="setPeriod(minutes)">{{ minutes === 60 ? '1 h' : minutes + ' min' }}</button> }</div><span>{{ loading() ? 'Chargement des mesures…' : points().length + ' mesures · temps réel ' + (realtime.connected() ? 'actif' : 'reconnexion') }}</span></div>
   <div class="detail-grid">
@@ -25,10 +25,10 @@
         <label>Température · alarme si &gt; <span><input type="number" min="35" max="45" step="0.1" [value]="thresholdTempHigh()" (input)="thresholdTempHigh.set(+$any($event.target).value)" /> °C</span></label>
         <button class="primary full" type="button" (click)="applyThresholds()">Appliquer les seuils</button>
       </section>
-      <section class="panel"><h2>Journal des événements</h2><div class="event-list">@for (alarm of alarms(); track alarm.alertId) { <article><time>{{ alarm.timestamp | date:'HH:mm:ss' }}</time><b>{{ alarm.type === 'technical' ? 'Alerte technique' : 'Alarme SpO₂ / température' }}</b><span>{{ alarm.message }}</span><small>{{ alarm.acknowledgedAt ? 'Acquittée par ' + alarm.acknowledgedBy : 'En cours · non acquittée' }}</small></article> } @empty { <p class="hint">Aucun événement pour ce moniteur.</p> }</div></section>
+      <section class="panel"><h2>Journal des événements</h2><div class="event-list">@for (alarm of alarms(); track alarm.alertId) { <article><time>{{ (alarm.raisedAt ?? alarm.timestamp) | date:'HH:mm:ss' }}</time><b>{{ alarm.type === 'technical' ? 'Alerte technique' : 'Alarme SpO₂ / température' }}</b><span>{{ alarm.message }}</span><small>{{ alarm.state === 'cleared' ? 'Terminée' : alarm.acknowledgedAt ? 'Acquittée par ' + alarm.acknowledgedBy : 'En cours · non acquittée' }}</small></article> } @empty { <p class="hint">Aucun événement pour ce moniteur.</p> }</div></section>
     </aside>
   </div>
-  <section class="panel timeline"><h2>Frise des alarmes · dernière heure</h2><div class="timeline-track">@for (alarm of alarms(); track alarm.alertId) { <button type="button" [class.technical]="alarm.type === 'technical'" [title]="alarm.message" (click)="selectedAlarm.set(alarm)"></button> } @empty { <span>Aucun événement enregistré</span> }</div></section>
+  <section class="panel timeline"><h2>Frise des alarmes · dernière heure</h2><div class="timeline-track">@for (alarm of recentAlarms(); track alarm.alertId) { <button type="button" [class.technical]="alarm.type === 'technical'" [title]="alarm.message" (click)="alarm.state === 'raised' && !alarm.acknowledgedAt && selectedAlarm.set(alarm)"></button> } @empty { <span>Aucun événement enregistré</span> }</div></section>
   @if (actionMessage()) { <p class="notice" role="status">{{ actionMessage() }}</p> }
   @if (selectedAlarm(); as alarm) { <app-acknowledge-dialog [alarm]="alarm" (dismissed)="selectedAlarm.set(null)" /> }
 }

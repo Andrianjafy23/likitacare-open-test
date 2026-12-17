@@ -10,6 +10,7 @@ export class MqttClientService implements OnModuleInit, OnApplicationShutdown {
   private client?: MqttClient;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   constructor(private readonly config: ConfigService, private readonly ingestion: IngestionService) {}
+  get connected(): boolean { return this.client?.connected ?? false; }
   onModuleInit(): void {
     this.client = mqtt.connect(this.config.get('MQTT_URL', 'mqtt://localhost:1883'), { clientId: 'vitals-api', clean: false, reconnectPeriod: 1000, connectTimeout: 10_000, resubscribe: true });
     this.client.on('connect', () => { this.logger.log('Connected to monitor MQTT broker'); this.client?.subscribe([topics.allVitals, topics.allAlerts], { qos: 1 }, (error) => { if (error) this.logger.error(`MQTT subscription failed: ${error.message}`); }); });
@@ -43,6 +44,8 @@ export class MqttClientService implements OnModuleInit, OnApplicationShutdown {
     if (this.client) await new Promise<void>((resolve, reject) => this.client!.end(false, {}, (error) => error ? reject(error) : resolve()));
   }
   publish(topic: string, payload: object): Promise<void> {
-    return new Promise((resolve, reject) => this.client?.publish(topic, JSON.stringify(payload), { qos: 1 }, (error) => error ? reject(error) : resolve()));
+    const client = this.client;
+    if (!client?.connected) return Promise.reject(new Error('MQTT broker is not connected.'));
+    return new Promise((resolve, reject) => client.publish(topic, JSON.stringify(payload), { qos: 1 }, (error) => error ? reject(error) : resolve()));
   }
 }

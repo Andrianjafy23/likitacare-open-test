@@ -28,7 +28,10 @@ export class VitalsChartComponent {
   protected readonly plotted = computed(() => {
     const values = this.points().filter((point) => point.value !== null);
     if (!values.length) return [];
-    return values.map((point, index) => ({
+    const step = Math.max(1, Math.ceil(values.length / 1200));
+    const sampled = values.filter((_, index) => index % step === 0);
+    if (sampled.at(-1) !== values.at(-1)) sampled.push(values.at(-1)!);
+    return sampled.map((point, index) => ({
       ...point,
       x: values.length === 1 ? 500 : index / (values.length - 1) * 1000,
       y: this.y(point.value!),

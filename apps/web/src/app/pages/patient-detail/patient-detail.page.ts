@@ -26,29 +26,38 @@ export class PatientDetailPage {
   protected readonly period = signal(15);
   protected readonly loading = signal(true);
   protected readonly actionMessage = signal('');
+  protected readonly now = signal(Date.now());
   protected readonly thresholdSpo2 = signal(90);
   protected readonly thresholdTempLow = signal(35);
   protected readonly thresholdTempHigh = signal(38.5);
   protected readonly selectedAlarm = signal<AlarmDto | null>(null);
-  protected readonly alarms = computed(() => this.realtime.alarms().filter((alarm) => alarm.deviceId === this.monitor()?.deviceId));
+  protected readonly alarms = computed(() => this.realtime.alarmHistory().filter((alarm) => alarm.deviceId === this.monitor()?.deviceId));
+  protected readonly activeAlarms = computed(() => this.alarms().filter((alarm) => alarm.state === 'raised'));
+  protected readonly recentAlarms = computed(() => this.alarms().filter((alarm) => Date.parse(alarm.raisedAt ?? alarm.timestamp) >= this.now() - 60 * 60_000));
   protected readonly points = computed(() => {
     const id = this.monitor()?.deviceId;
     if (!id) return [];
     const live = this.realtime.trails()[id] ?? [];
     const all = [...this.history().map((row) => row.payload), ...live];
-    return [...new Map(all.map((item) => [`${item.sequence}:${item.timestamp}`, item])).values()].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)).slice(-2400);
+    return [...new Map(all.map((item) => [`${item.sequence}:${item.timestamp}`, item])).values()].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
   });
   protected readonly spo2Points = computed<ChartPoint[]>(() => this.points().map((item) => ({ timestamp: item.timestamp, value: item.spo2?.value ?? null })));
   protected readonly tempPoints = computed<ChartPoint[]>(() => this.points().map((item) => ({ timestamp: item.timestamp, value: item.temperature?.value ?? null })));
-  protected readonly markers = computed<AlarmMarker[]>(() => this.alarms().filter((alarm) => alarm.type === 'threshold').map((alarm) => ({ timestamp: alarm.timestamp, label: alarm.message })));
+  protected readonly markers = computed<AlarmMarker[]>(() => this.recentAlarms().filter((alarm) => alarm.type === 'threshold').map((alarm) => ({ timestamp: alarm.raisedAt ?? alarm.timestamp, label: alarm.message })));
   protected readonly latest = computed(() => { const monitor = this.monitor(); return monitor ? this.realtime.latest()[monitor.deviceId] ?? monitor.latest : null; });
   protected readonly monitorStatus = computed<MonitorStatus>(() => {
-    if (this.alarms().some((alarm) => !alarm.acknowledgedAt && alarm.severity === 'critical')) return 'critical';
-    if (this.alarms().some((alarm) => !alarm.acknowledgedAt && alarm.type === 'technical')) return 'technical';
-    return this.monitor()?.online ? 'stable' : 'offline';
+    if (this.activeAlarms().some((alarm) => !alarm.acknowledgedAt && alarm.severity === 'critical')) return 'critical';
+    if (this.activeAlarms().some((alarm) => !alarm.acknowledgedAt && alarm.type === 'technical')) return 'technical';
+    const monitor = this.monitor();
+    if (!monitor) return 'offline';
+    const receivedAt = this.realtime.lastReceivedAt()[monitor.deviceId];
+    const lastSeen = receivedAt ?? (monitor.lastSeenAt ? Date.parse(monitor.lastSeenAt) : 0);
+    return lastSeen > 0 && this.now() - lastSeen < 10_000 ? 'stable' : 'offline';
   });
 
   constructor() {
+    const clock = setInterval(() => this.now.set(Date.now()), 1000);
+    this.destroyRef.onDestroy(() => clearInterval(clock));
     this.route.paramMap.pipe(
       switchMap((params) => this.monitorsApi.list().pipe(map((monitors) => ({ monitors, deviceId: params.get('deviceId') ?? 'MON-001' })))),
       takeUntilDestroyed(this.destroyRef),

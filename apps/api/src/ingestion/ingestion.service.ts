@@ -19,17 +19,26 @@ export class IngestionService {
     const { db } = this.connection;
     const inserted = await db.transaction(async (tx) => {
       await tx.insert(monitors).values({ deviceId: message.deviceId, patientId: message.patientId }).onConflictDoNothing();
-      const [previous] = await tx.select({ sequence: monitors.lastSequence }).from(monitors).where(eq(monitors.deviceId, message.deviceId)).limit(1);
+      const [previous] = await tx.select({ sequence: monitors.lastSequence, latest: monitors.latest }).from(monitors).where(eq(monitors.deviceId, message.deviceId)).limit(1);
       const wasInserted = await this.measurementRepository.insertIfNew(message, tx as unknown as AppDatabase);
       if (!wasInserted) return false;
-      // A sequence decrease indicates a simulator restart; sequence numbers begin at 1 again.
-      if (previous?.sequence !== null && previous?.sequence !== undefined && message.sequence > previous.sequence + 1) {
+      const previousLatest = previous?.latest as VitalsMessage | null | undefined;
+      const isLatest = !previousLatest || Date.parse(message.timestamp) >= Date.parse(previousLatest.timestamp);
+      const receivedAt = new Date();
+      // Only compare sequence numbers along timestamp order. A decreasing sequence
+      // after a newer timestamp is the simulator's documented restart behavior.
+      if (isLatest && previous?.sequence !== null && previous?.sequence !== undefined && message.sequence > previous.sequence + 1) {
         const gap = { deviceId: message.deviceId, previousSequence: previous.sequence, receivedSequence: message.sequence, missingCount: message.sequence - previous.sequence - 1 };
         await tx.insert(sequenceGaps).values({ id: randomUUID(), ...gap }).onConflictDoNothing();
         this.logger.warn(`Detected ${gap.missingCount} missing measurement(s) for ${message.deviceId} between sequences ${gap.previousSequence} and ${gap.receivedSequence}`);
       }
-      await tx.update(monitors).set({ lastSequence: message.sequence, lastSeenAt: new Date(), online: true, latest: message, updatedAt: new Date() }).where(eq(monitors.deviceId, message.deviceId));
-      return true;
+      await tx.update(monitors).set({
+        lastSeenAt: receivedAt,
+        online: true,
+        ...(isLatest ? { lastSequence: message.sequence, latest: message } : {}),
+        updatedAt: receivedAt,
+      }).where(eq(monitors.deviceId, message.deviceId));
+      return isLatest;
     });
     // Publish only after the entire transaction is committed.
     if (inserted) {
@@ -42,11 +51,25 @@ export class IngestionService {
     try { message = parseAlert(payload); } catch (error) { this.logger.warn(`Rejected invalid alert payload: ${String(error)}`); return; }
     const { db } = this.connection;
     await db.insert(monitors).values({ deviceId: message.deviceId, patientId: message.patientId }).onConflictDoNothing();
-    await db.transaction(async (tx) => {
-      await tx.insert(alarms).values({ alertId: message.alertId, deviceId: message.deviceId, patientId: message.patientId, type: message.type, severity: message.severity, parameter: message.parameter, state: message.state, message: message.message, payload: message, raisedAt: new Date(message.timestamp), clearedAt: message.state === 'cleared' ? new Date(message.timestamp) : null }).onConflictDoUpdate({ target: alarms.alertId, set: { state: message.state, payload: message, clearedAt: message.state === 'cleared' ? new Date(message.timestamp) : null, updatedAt: new Date() } });
+    const insertedEvent = await db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(alarms).where(eq(alarms.alertId, message.alertId)).for('update');
+      if (!existing) {
+        await tx.insert(alarms).values({ alertId: message.alertId, deviceId: message.deviceId, patientId: message.patientId, type: message.type, severity: message.severity, parameter: message.parameter, state: message.state, message: message.message, payload: message, raisedAt: new Date(message.timestamp), clearedAt: message.state === 'cleared' ? new Date(message.timestamp) : null });
+      } else {
+        const currentEventAt = Date.parse((existing.payload as AlertMessage).timestamp);
+        const incomingAt = Date.parse(message.timestamp);
+        const raisedAt = message.state === 'raised' && incomingAt < existing.raisedAt.getTime() ? new Date(incomingAt) : existing.raisedAt;
+        const isNewerTransition = incomingAt > currentEventAt || (incomingAt === currentEventAt && message.state === 'cleared' && existing.state !== 'cleared');
+        if (isNewerTransition) {
+          await tx.update(alarms).set({ state: message.state, message: message.message, payload: message, raisedAt, clearedAt: message.state === 'cleared' ? new Date(incomingAt) : null, updatedAt: new Date() }).where(eq(alarms.alertId, message.alertId));
+        } else if (raisedAt !== existing.raisedAt) {
+          await tx.update(alarms).set({ raisedAt, updatedAt: new Date() }).where(eq(alarms.alertId, message.alertId));
+        }
+      }
       const eventId = createHash('sha256').update(`${message.alertId}:${message.state}:${message.timestamp}`).digest('hex');
-      await tx.insert(alarmEvents).values({ id: eventId, alertId: message.alertId, state: message.state, occurredAt: new Date(message.timestamp), payload: message }).onConflictDoNothing();
+      const inserted = await tx.insert(alarmEvents).values({ id: eventId, alertId: message.alertId, state: message.state, occurredAt: new Date(message.timestamp), payload: message }).onConflictDoNothing().returning({ id: alarmEvents.id });
+      return inserted.length > 0;
     });
-    this.events.publish({ type: 'alarm', data: { ...message, acknowledgedAt: null, acknowledgedBy: null, acknowledgementReason: null } });
+    if (insertedEvent) this.events.publish({ type: 'alarm', data: { ...message, acknowledgedAt: null, acknowledgedBy: null, acknowledgementReason: null } });
   }
 }
