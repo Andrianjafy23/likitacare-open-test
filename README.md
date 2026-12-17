@@ -59,4 +59,4 @@ Add focused tests for sequence-gap reporting, alarm transitions and acknowledgem
 
 ## AI use
 
-codex tree
+codex free
