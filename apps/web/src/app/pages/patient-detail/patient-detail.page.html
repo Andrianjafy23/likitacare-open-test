@@ -1,0 +1,34 @@
+<a class="back" routerLink="/">‹ Vue d'ensemble</a>
+@if (loading() && !monitor()) { <section class="panel">Chargement du dossier…</section> }
+@else if (!monitor()) { <section class="panel">Aucun moniteur disponible.</section> }
+@else {
+  <section class="patient-heading panel">
+    <div><small>Surveillance continue</small><h1>{{ monitor()!.patientId }} · {{ monitor()!.deviceId }}</h1><p>Patient fictif · 27 ans · G2P1 · suivi depuis 09:14</p></div>
+    <app-status-badge [status]="monitorStatus()" [label]="detailLabel()" />
+    <button class="primary" type="button" (click)="send('stop')">Arrêter l'envoi</button>
+    <button class="secondary" type="button" (click)="send('start')">Reprendre</button>
+  </section>
+  <section class="alert-banner" [class.clear]="!alarms().length">
+    <strong>{{ alarms().length ? 'Alarme en cours' : 'Aucune alarme active' }}</strong>
+    @if (alarms().length) { <span>{{ alarms()[0].message }} · depuis {{ alarms()[0].timestamp | date:'HH:mm:ss' }}</span><button type="button" (click)="selectedAlarm.set(alarms()[0])">Acquitter…</button> }
+  </section>
+  <div class="toolbar"><div class="periods" aria-label="Période affichée">@for (minutes of [1, 15, 60]; track minutes) { <button type="button" [class.selected]="period() === minutes" (click)="setPeriod(minutes)">{{ minutes === 60 ? '1 h' : minutes + ' min' }}</button> }</div><span>{{ loading() ? 'Chargement des mesures…' : points().length + ' mesures · temps réel ' + (realtime.connected() ? 'actif' : 'reconnexion') }}</span></div>
+  <div class="detail-grid">
+    <div class="charts">
+      <section class="panel chart-panel"><div class="chart-summary"><app-vital-value label="SpO₂" [value]="lastPoint('spo2')" unit="%" tone="spo2" /><span class="range">Seuil bas · {{ thresholdSpo2() }} %</span></div><app-vitals-chart title="SpO₂" [points]="spo2Points()" [min]="75" [max]="100" unit="%" [threshold]="thresholdSpo2()" tone="spo2" [markers]="markers()" /></section>
+      <section class="panel chart-panel"><div class="chart-summary"><app-vital-value label="Température" [value]="lastPoint('temperature')" unit="°C" tone="temperature" /><span class="range">Seuils · {{ thresholdTempLow() }}–{{ thresholdTempHigh() }} °C</span></div><app-vitals-chart title="Température" [points]="tempPoints()" [min]="33" [max]="41" unit="°C" [threshold]="thresholdTempHigh()" [secondaryThreshold]="thresholdTempLow()" tone="temperature" [markers]="markers()" /></section>
+    </div>
+    <aside class="side-column">
+      <section class="panel"><h2>Seuils d'alarme</h2><p class="hint">Les commandes sont envoyées au moniteur.</p>
+        <label>SpO₂ · alarme si &lt; <span><input type="number" min="50" max="100" [value]="thresholdSpo2()" (input)="thresholdSpo2.set(+$any($event.target).value)" /> %</span></label>
+        <label>Température · alarme si &lt; <span><input type="number" min="25" max="40" step="0.1" [value]="thresholdTempLow()" (input)="thresholdTempLow.set(+$any($event.target).value)" /> °C</span></label>
+        <label>Température · alarme si &gt; <span><input type="number" min="35" max="45" step="0.1" [value]="thresholdTempHigh()" (input)="thresholdTempHigh.set(+$any($event.target).value)" /> °C</span></label>
+        <button class="primary full" type="button" (click)="applyThresholds()">Appliquer les seuils</button>
+      </section>
+      <section class="panel"><h2>Journal des événements</h2><div class="event-list">@for (alarm of alarms(); track alarm.alertId) { <article><time>{{ alarm.timestamp | date:'HH:mm:ss' }}</time><b>{{ alarm.type === 'technical' ? 'Alerte technique' : 'Alarme SpO₂ / température' }}</b><span>{{ alarm.message }}</span><small>{{ alarm.acknowledgedAt ? 'Acquittée par ' + alarm.acknowledgedBy : 'En cours · non acquittée' }}</small></article> } @empty { <p class="hint">Aucun événement pour ce moniteur.</p> }</div></section>
+    </aside>
+  </div>
+  <section class="panel timeline"><h2>Frise des alarmes · dernière heure</h2><div class="timeline-track">@for (alarm of alarms(); track alarm.alertId) { <button type="button" [class.technical]="alarm.type === 'technical'" [title]="alarm.message" (click)="selectedAlarm.set(alarm)"></button> } @empty { <span>Aucun événement enregistré</span> }</div></section>
+  @if (actionMessage()) { <p class="notice" role="status">{{ actionMessage() }}</p> }
+  @if (selectedAlarm(); as alarm) { <app-acknowledge-dialog [alarm]="alarm" (dismissed)="selectedAlarm.set(null)" /> }
+}

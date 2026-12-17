@@ -1,0 +1,13 @@
+<div class="backdrop" (click)="cancel()" (keydown.escape)="cancel()">
+  <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" (click)="$event.stopPropagation()">
+    <h2 id="dialog-title">Acquitter l'alarme {{ alarm().parameter === 'spo2' ? 'SpO₂' : alarm().parameter }} · {{ alarm().deviceId }}</h2>
+    <div class="summary"><span>Valeur : <b>{{ alarm().value ?? '—' }} {{ alarm().parameter === 'spo2' ? '%' : '°C' }}</b></span><span>Déclenchée : {{ alarm().timestamp | date:'HH:mm:ss' }}</span></div>
+    <label>Acquitté par<input [(ngModel)]="by" name="by" autocomplete="name" placeholder="Nom du soignant" /></label>
+    <fieldset><legend>Motif (obligatoire)</legend>
+      @for (reason of reasons; track reason) { <label class="choice"><input type="radio" name="reason" [value]="reason" [(ngModel)]="selectedReason" />{{ reason }}</label> }
+      @if (selectedReason === 'Autre') { <textarea [(ngModel)]="comment" name="comment" placeholder="Précisez le motif"></textarea> }
+    </fieldset>
+    @if (error()) { <p class="error">{{ error() }}</p> }
+    <footer><button type="button" class="secondary" (click)="cancel()">Annuler</button><button type="button" class="danger" [disabled]="!canSubmit() || busy()" (click)="submit()">{{ busy() ? 'Enregistrement…' : "Acquitter l'alarme" }}</button></footer>
+  </section>
+</div>

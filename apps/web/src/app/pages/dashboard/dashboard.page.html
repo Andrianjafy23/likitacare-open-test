@@ -1,55 +1,71 @@
-<section class="status" [attr.data-state]="apiState()">
-  @switch (apiState()) {
-    @case ('loading') { <span>Connexion au serveur…</span> }
-    @case ('online') { <span>Serveur connecté</span> }
-    @case ('degraded') { <span>Service dégradé</span> }
-    @case ('offline') {
-      <span>Un incident est survenu, réessayez plus tard ou contactez le support.</span>
-    }
-  }
+<section class="connection-row" aria-live="polite">
+  @if (apiState() === 'loading') { <span class="connection loading">Connexion au serveur…</span> }
+  @else if (apiState() === 'offline' || apiState() === 'degraded') { <span class="connection issue">⚠ Un incident est survenu, réessayez plus tard ou contactez le support.</span> }
+  @else if (!realtime.connected()) { <span class="connection issue">Reconnexion au flux temps réel… Les dernières valeurs restent affichées.</span> }
+  @else { <span class="connection online">● Live · connecté</span> }
 </section>
 
-<section class="status stream" [attr.data-state]="realtime.connected() ? 'online' : 'offline'" role="status">
-  {{ realtime.connected() ? 'Flux temps réel connecté' : 'Reconnexion au flux temps réel…' }}
+<header class="page-heading">
+  <div><p class="eyebrow">MATERNITÉ · SALLE DE TRAVAIL</p><h2>Vue d'ensemble</h2><p>5 moniteurs · les patients en alarme sont affichés en premier</p></div>
+  <span class="clock">{{ now() | date:'EEE d MMM · HH:mm:ss':'':'fr-FR' }}</span>
+</header>
+
+<section class="summary-grid" aria-label="Résumé de la surveillance">
+  <article><span>Moniteurs actifs</span><strong>{{ activeMonitorCount() }} / {{ monitors().length }}</strong><small>{{ offlineCount() }} arrêté(s)</small></article>
+  <article><span>Alarmes actives</span><strong class="critical-number">{{ criticalCount() }}</strong><small>Seuils critiques</small></article>
+  <article><span>Alertes techniques</span><strong class="technical-number">{{ technicalCount() }}</strong><small>Capteurs à vérifier</small></article>
+  <article><span>Dernière donnée reçue</span><strong class="stable-number">{{ latestAge() === null ? '—' : latestAge() + ' s' }}</strong><small>{{ latestAge() === null ? 'Aucune donnée reçue' : 'depuis la dernière mesure' }}</small></article>
 </section>
 
-@if (activeAlarms().length > 0) {
-  <section class="alarm-summary" role="alert" aria-live="assertive">
-    <strong>Alarme(s) active(s) : {{ activeAlarms().length }}</strong>
-    @for (alarm of activeAlarms(); track alarm.alertId) {
-      <p>{{ alarm.deviceId }} · {{ alarm.message }}</p>
-    }
-  </section>
-}
-
-<section class="monitors">
-  <div class="section-heading">
-    <div><h2>Surveillance des patients</h2><p>Valeurs reçues en direct des moniteurs</p></div>
-    <span>{{ monitors().length }} moniteur(s)</span>
+<div class="toolbar">
+  <div class="filters" role="group" aria-label="Filtrer les moniteurs">
+    <button [class.selected]="filter() === 'all'" (click)="filter.set('all')">Tous · {{ monitors().length }}</button>
+    <button [class.selected]="filter() === 'alarms'" (click)="filter.set('alarms')">En alarme · {{ criticalCount() + technicalCount() }}</button>
+    <button [class.selected]="filter() === 'stable'" (click)="filter.set('stable')">Stables · {{ stableCount() }}</button>
+    <button [class.selected]="filter() === 'offline'" (click)="filter.set('offline')">Arrêtés · {{ offlineCount() }}</button>
   </div>
-  @if (loading()) { <p class="empty">Chargement des moniteurs…</p> }
-  @else if (failed()) { <p class="empty" role="alert">Un incident est survenu, réessayez plus tard ou contactez le support.</p> }
-  @else if (monitors().length === 0) { <p class="empty">Aucun moniteur connecté pour le moment.</p> }
-  @else {
-    <div class="monitor-grid">
-      @for (monitor of monitors(); track monitor.deviceId) {
+  <label class="search">⌕ <span class="visually-hidden">Rechercher un lit ou un patient</span><input type="search" placeholder="Rechercher un lit ou un patient" [value]="search()" (input)="updateSearch($event)" /></label>
+  <label class="sort">Trier par <select [value]="sort()" (change)="sort.set($any($event.target).value)"><option value="severity">Gravité</option><option value="patient">Patient</option></select></label>
+</div>
+
+@if (loading()) { <p class="empty-state">Chargement des moniteurs…</p> }
+@else if (failed()) { <p class="empty-state error" role="alert">Un incident est survenu, réessayez plus tard ou contactez le support.</p> }
+@else if (monitors().length === 0) { <p class="empty-state">Aucun moniteur reçu. Vérifiez la connexion du simulateur.</p> }
+@else {
+  <div class="dashboard-layout">
+    <section class="monitor-grid" aria-label="Moniteurs patients">
+      @for (monitor of visibleMonitors(); track monitor.deviceId) {
         @let value = latest(monitor);
-        <article class="monitor-card" [class.has-alarm]="hasAlarm(monitor.deviceId)">
-          <header><div><h3>{{ monitor.patientId }}</h3><p>{{ monitor.deviceId }}</p></div>
-            @if (hasAlarm(monitor.deviceId)) { <span class="alarm-tag">⚠ Alarme active</span> }
-            @else if (isOnline(monitor)) { <span class="stable-tag">● En ligne</span> }
-            @else { <span class="offline-tag">○ Hors ligne</span> }
-          </header>
-          <div class="values">
-            <div><span>SpO₂</span><strong>{{ value?.spo2?.value ?? '—' }}<small>{{ value?.spo2?.unit ?? '%' }}</small></strong></div>
-            <div><span>Température</span><strong>{{ value?.temperature?.value ?? '—' }}<small>{{ value?.temperature?.unit ?? '°C' }}</small></strong></div>
-          </div>
+        @let status = statusFor(monitor);
+        <article class="monitor-card" [class]="'monitor-card state-' + status">
+          <header><div><h3>{{ monitor.patientId }}</h3><p>{{ monitor.deviceId }}</p></div><app-status-badge [status]="status" [label]="statusLabel(status)" /></header>
+          <a class="card-link" [routerLink]="['/patients', monitor.deviceId]" [attr.aria-label]="'Voir le détail patient ' + monitor.patientId">
+            <div class="values">
+              <app-vital-value label="SpO₂" [value]="value?.spo2?.value ?? null" unit="%" [tone]="value?.spo2 ? 'spo2' : 'muted'" />
+              <app-vital-value label="Température" [value]="value?.temperature?.value ?? null" unit="°C" [tone]="value?.temperature ? 'temperature' : 'muted'" />
+            </div>
+            <div class="sparklines">
+              <app-vitals-chart title="SpO₂" [points]="series(monitor, 'spo2')" [min]="70" [max]="100" unit="%" [compact]="true" [threshold]="90" [markers]="markers(monitor.deviceId)" />
+              <app-vitals-chart title="Température" [points]="series(monitor, 'temperature')" [min]="32" [max]="41" unit="°C" tone="temperature" [compact]="true" />
+            </div>
+          </a>
           <footer>
-            @if (value) { <span>Scénario : {{ value.scenario }}</span><span>Mesure #{{ value.sequence }}</span> }
+            @if (value) { <span>Dernière donnée il y a {{ lastSeenSeconds(monitor) }} s</span><span>Séquence {{ value.sequence }}</span> }
             @else { <span>Aucune mesure reçue</span> }
           </footer>
         </article>
-      }
-    </div>
-  }
-</section>
+      } @empty { <p class="empty-state">Aucun moniteur ne correspond à votre recherche.</p> }
+    </section>
+
+    <aside class="alarm-panel" aria-labelledby="active-alarms-title">
+      <header><h3 id="active-alarms-title">Alarmes en cours</h3><strong>{{ activeAlarms().length }}</strong></header>
+      @for (alarm of activeAlarms(); track alarm.alertId) {
+        <a class="alarm-row" [class.technical]="alarm.type === 'technical'" [routerLink]="['/patients', alarm.deviceId]">
+          <span aria-hidden="true">{{ alarm.type === 'technical' ? '⌁' : '⚠' }}</span><div><strong>{{ alarm.patientId }} · {{ alarm.message }}</strong><small>{{ alarm.type === 'technical' ? 'Alerte technique' : 'Seuil critique' }}</small></div>
+          <time>{{ alarm.timestamp | date:'HH:mm:ss' }}</time>
+        </a>
+      } @empty { <p class="all-clear">Aucune alarme active.</p> }
+      <a class="history-link" routerLink="/alarms">Voir l'historique des alarmes</a>
+    </aside>
+  </div>
+}

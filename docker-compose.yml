@@ -1,6 +1,6 @@
 # Local environment: PostgreSQL + monitor simulator (MQTT broker included).
-# The API and the web app run on your machine: npm run dev
-#   docker compose up -d     start everything
+#   docker compose up -d --build     start the full stack
+#   npm run dev                      run API and web on the host instead
 #   npm run check-env        check that everything answers
 services:
   db:
@@ -10,8 +10,6 @@ services:
       POSTGRES_USER: ${DB_USER:-starter}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-starter}
       POSTGRES_DB: ${DB_NAME:-starter}
-    ports:
-      - "${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -39,7 +37,7 @@ services:
       DATABASE_URL: postgresql://${DB_USER:-starter}:${DB_PASSWORD:-starter}@db:5432/${DB_NAME:-starter}
       MQTT_URL: mqtt://simulator:1883
     ports:
-      - "3000:3000"
+      - "${API_HOST_PORT:-3001}:3000"
     depends_on:
       db:
         condition: service_healthy
@@ -52,7 +50,7 @@ services:
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     ports:
-      - "4200:4200"
+      - "${WEB_HOST_PORT:-4201}:4200"
     depends_on:
       - api
 

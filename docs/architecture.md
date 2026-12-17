@@ -23,4 +23,4 @@ flowchart LR
 
 ## Deliberate scope
 
-SSE is one-way and fits server-to-browser updates; commands use REST and MQTT in the opposite direction. The current API slice implements ingestion, persistence, list/history/alarm/command endpoints and SSE. The dashboard includes monitor cards and alarm audio controls. The patient detail charts, threshold editor, alarm acknowledgement dialog and end-to-end outage exercise remain follow-up work.
+SSE is one-way and fits server-to-browser updates; commands use REST and MQTT in the opposite direction. The interface provides an overview, a patient detail view with historical/live charts and threshold commands, and an alarm history with acknowledgement and CSV export. Threshold values are sent to the simulator; this exercise API does not yet expose a read-back endpoint for the simulator's actual configuration. Follow-up work should add read-back, page-level accessibility review, and end-to-end outage/restart tests against the simulator.

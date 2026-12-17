@@ -1,12 +1,19 @@
 <header class="topbar">
-  <h1>Surveillance des patients</h1>
-  <div class="sound-control" aria-live="polite">
-    <span>{{ sound.soundLabel() }}</span>
-    @if (!sound.enabled()) { <button type="button" (click)="sound.activate()">Activer le son</button> }
-    @else if (sound.mutedUntil()) { <button type="button" disabled>Son coupé · {{ sound.remainingSeconds() }} s</button> }
-    @else { <button type="button" (click)="sound.muteForTwoMinutes()">Couper le son 2 min</button> }
+  <a class="brand" routerLink="/" aria-label="Retour à la vue d'ensemble"><span class="brand-mark" aria-hidden="true">✚</span><span><strong>Plateforme de surveillance</strong><small>Maternité · Salle de travail</small></span></a>
+  <div class="topbar-right">
+    <span class="live-pill" [class.disconnected]="!realtime.connected()"><i></i>{{ realtime.connected() ? 'Live · connecté' : 'Reconnexion…' }}</span>
+    <div class="sound-control" aria-live="polite">
+      @if (!sound.enabled()) { <button type="button" (click)="sound.activate()">Activer le son</button> }
+      @else if (sound.mutedUntil()) { <button type="button" disabled>Son coupé · {{ sound.remainingSeconds() }} s</button> }
+      @else { <button type="button" (click)="sound.muteForTwoMinutes()">Couper le son 2 min</button> }
+    </div>
   </div>
 </header>
+<nav class="main-nav" aria-label="Navigation principale">
+  <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Vue d'ensemble</a>
+  <a routerLink="/patients" routerLinkActive="active">Détail patient</a>
+  <a routerLink="/alarms" routerLinkActive="active">Alarmes et seuils @if (realtime.alarms().length) { <span class="nav-count">{{ realtime.alarms().length }}</span> }</a>
+</nav>
 <main class="content">
   <router-outlet />
 </main>

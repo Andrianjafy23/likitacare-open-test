@@ -1,0 +1,22 @@
+<section class="chart" [attr.data-tone]="tone()" [attr.aria-label]="title()">
+  <header><strong>{{ title() }}</strong><span>{{ hovered()?.value ?? points().at(-1)?.value ?? '—' }} {{ unit() }}</span></header>
+  @if (plotted().length < 2) {
+    <div class="chart-empty">Pas assez de mesures pour tracer la courbe.</div>
+  } @else {
+    <svg viewBox="0 0 1000 240" preserveAspectRatio="none" role="img" [attr.aria-label]="'Courbe de ' + title()" (pointermove)="onPointerMove($event)" (pointerleave)="hovered.set(null)">
+      <line class="grid" x1="0" x2="1000" y1="20" y2="20" />
+      <line class="grid" x1="0" x2="1000" y1="70" y2="70" />
+      <line class="grid" x1="0" x2="1000" y1="120" y2="120" />
+      <line class="grid" x1="0" x2="1000" y1="170" y2="170" />
+      <line class="grid" x1="0" x2="1000" y1="220" y2="220" />
+      @if (thresholdY() !== null) { <line class="threshold" x1="0" x2="1000" [attr.y1]="thresholdY()" [attr.y2]="thresholdY()" /> }
+      @if (secondaryThresholdY() !== null) { <line class="threshold secondary-threshold" x1="0" x2="1000" [attr.y1]="secondaryThresholdY()" [attr.y2]="secondaryThresholdY()" /> }
+      @for (marker of markers(); track marker.timestamp + marker.label) { <line class="alarm-marker" [attr.x1]="markerX(marker)" [attr.x2]="markerX(marker)" y1="8" y2="224"><title>{{ marker.label }}</title></line> }
+      <polyline class="trend" [attr.points]="linePoints()" />
+      @if (hoverX() !== null) { <line class="cursor" [attr.x1]="hoverX()" [attr.x2]="hoverX()" y1="0" y2="230" /> }
+      @if (hoverX() !== null && hovered()?.value !== null) { <circle class="cursor-dot" [attr.cx]="hoverX()" [attr.cy]="y(hovered()!.value!)" r="6" /> }
+    </svg>
+    @if (!compact()) { <footer><span>{{ timeLabels()[0] }}</span><span>{{ timeLabels()[1] }}</span><span>{{ timeLabels()[2] }}</span></footer> }
+    @if (hovered() && !compact()) { <p class="tooltip">{{ hovered()!.timestamp | date:'HH:mm:ss' }} · {{ hovered()!.value }} {{ unit() }}</p> }
+  }
+</section>

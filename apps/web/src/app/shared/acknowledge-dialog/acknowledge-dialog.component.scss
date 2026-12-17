@@ -1,0 +1,10 @@
+.backdrop { position: fixed; inset: 0; background: #101d33a8; display: grid; place-items: center; padding: 20px; z-index: 20; }
+.dialog { background: white; border-radius: 12px; padding: 22px; width: min(510px, 100%); box-shadow: 0 16px 50px #14233b40; color: #17263f; }
+h2 { font-size: 18px; margin: 0 0 16px; }
+.summary { display: flex; justify-content: space-between; gap: 12px; background: #fff0ef; padding: 12px; border-radius: 8px; font-size: 12px; margin-bottom: 14px; }
+label { display: grid; gap: 6px; font-size: 12px; margin: 12px 0; }
+input:not([type=radio]), textarea { border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px; font: inherit; }
+fieldset { border: 0; padding: 0; margin: 14px 0; } legend { font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+.choice { display: flex; align-items: center; border: 1px solid #dbe3ee; padding: 8px; border-radius: 6px; } .choice input { margin: 0 8px 0 0; }
+.error { color: #b42318; font-size: 12px; } footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+button { border: 0; border-radius: 6px; padding: 9px 13px; font: inherit; cursor: pointer; } .secondary { background: #eef2f7; } .danger { background: #d92d2d; color: white; } .danger:disabled { opacity: .55; cursor: not-allowed; }

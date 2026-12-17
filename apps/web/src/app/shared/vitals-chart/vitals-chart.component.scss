@@ -1,0 +1,18 @@
+@use '../../../styles/tokens' as t;
+
+.chart { position: relative; min-width: 0; }
+header, footer { display: flex; justify-content: space-between; gap: t.$space-2; color: var(--color-text-muted); font-size: t.$font-size-xs; }
+header { margin-bottom: t.$space-2; }
+header strong { color: var(--color-text); font-size: t.$font-size-sm; }
+svg { display: block; width: 100%; height: 150px; overflow: visible; touch-action: pan-y; }
+.grid { stroke: #e5ebf3; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.trend { fill: none; stroke: var(--color-chart-spo2); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+[data-tone='temperature'] .trend { stroke: var(--color-chart-temperature); }
+.threshold { stroke: var(--color-chart-threshold); stroke-width: 2; stroke-dasharray: 8 7; vector-effect: non-scaling-stroke; }
+.secondary-threshold { stroke: var(--color-technical); }
+.alarm-marker { stroke: var(--color-alarm); stroke-width: 2; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.cursor { stroke: #52657e; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cursor-dot { fill: var(--color-surface); stroke: var(--color-alarm); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.chart-empty { display: grid; height: 100px; place-items: center; color: var(--color-text-muted); font-size: t.$font-size-sm; }
+.tooltip { margin: t.$space-1 0 0; color: var(--color-text-muted); font-size: t.$font-size-xs; }
+:host(.compact) svg { height: 58px; }

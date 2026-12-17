@@ -18,7 +18,7 @@ export class SoundService {
     this.technical.loop = true;
     this.critical.preload = 'auto'; this.technical.preload = 'auto';
     effect(() => {
-      const items = this.realtime.alarms();
+      const items = this.realtime.alarms().filter((alarm) => !alarm.acknowledgedAt);
       const ids = new Set(items.map((alarm) => alarm.alertId));
       const isNew = [...ids].some((id) => !this.previousIds.has(id));
       this.previousIds = ids;
@@ -54,7 +54,7 @@ export class SoundService {
   }
 
   private refresh(): void {
-    const active = this.realtime.alarms();
+    const active = this.realtime.alarms().filter((alarm) => !alarm.acknowledgedAt);
     if (!active.length || this.mutedUntil()) { this.stopAudio(); return; }
     if (!this.enabled()) return;
     const sound = active.some((alarm) => alarm.severity === 'critical') ? this.critical : this.technical;

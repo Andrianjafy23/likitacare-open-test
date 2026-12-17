@@ -1,0 +1,5 @@
+# Optional host port mapping for running the API outside Docker.
+services:
+  db:
+    ports:
+      - "${DB_HOST_PORT:-5433}:5432"

@@ -89,6 +89,24 @@ export interface MonitorSummary {
   online: boolean;
 }
 
+export interface StoredMeasurement {
+  id: string;
+  deviceId: string;
+  patientId: string;
+  sequence: number;
+  measuredAt: string;
+  receivedAt: string;
+  spo2: number | null;
+  temperature: number | null;
+  scenario: ScenarioName;
+  payload: VitalsMessage;
+}
+
+export interface AcknowledgeAlarmRequest {
+  by: string;
+  reason: string;
+}
+
 export interface MeasurementEvent {
   type: 'measurement';
   data: VitalsMessage;
@@ -96,6 +114,9 @@ export interface MeasurementEvent {
 }
 
 export interface AlarmDto extends AlertMessage {
+  /** Database timestamps preserve both transitions of the alarm lifecycle. */
+  raisedAt?: string;
+  clearedAt?: string | null;
   acknowledgedAt: string | null;
   acknowledgedBy: string | null;
   acknowledgementReason: string | null;

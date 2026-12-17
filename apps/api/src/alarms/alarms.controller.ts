@@ -1,15 +1,21 @@
 import { Body, Controller, Get, Param, Post, BadRequestException, Inject } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 import { DATABASE, type AppDatabase } from '../database/database.module.js';
-import { alarms } from '../database/schema.js';
+import { alarmEvents, alarms } from '../database/schema.js';
 
 @Controller('alarms')
 export class AlarmsController {
   constructor(@Inject(DATABASE) private readonly connection: { db: AppDatabase }) {}
   @Get() async list() {
     const rows = await this.connection.db.select().from(alarms).orderBy(desc(alarms.raisedAt));
+    const raisedEvents = await this.connection.db.select({ alertId: alarmEvents.alertId, payload: alarmEvents.payload }).from(alarmEvents).where(eq(alarmEvents.state, 'raised'));
+    const originalPayloads = new Map(raisedEvents.map((event) => [event.alertId, event.payload as Record<string, unknown>]));
     return rows.map((row) => ({
-      ...(row.payload as Record<string, unknown>),
+      ...(originalPayloads.get(row.alertId) ?? row.payload as Record<string, unknown>),
+      state: row.state,
+      timestamp: row.raisedAt.toISOString(),
+      raisedAt: row.raisedAt.toISOString(),
+      clearedAt: row.clearedAt?.toISOString() ?? null,
       acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
       acknowledgedBy: row.acknowledgedBy,
       acknowledgementReason: row.acknowledgementReason,

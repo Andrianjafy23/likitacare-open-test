@@ -1,0 +1,9 @@
+@use '../../../styles/tokens' as t;
+
+.value { display: grid; gap: .25rem; min-width: 0; padding: t.$space-3; border-radius: t.$radius-sm; background: #f5f8fc; }
+.label { color: var(--color-text-muted); font-size: t.$font-size-xs; }
+strong { color: var(--color-text); font-size: t.$font-size-2xl; line-height: 1.15; }
+small { margin-left: .25rem; color: var(--color-text-muted); font-size: t.$font-size-xs; font-weight: 500; }
+[data-tone='spo2'] strong { color: var(--color-chart-spo2); }
+[data-tone='temperature'] strong { color: var(--color-chart-temperature); }
+[data-tone='muted'] strong { color: var(--color-stopped); }

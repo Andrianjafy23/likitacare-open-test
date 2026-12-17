@@ -10,7 +10,7 @@ Requirements: Docker Engine or Docker Desktop with Compose.
 docker compose up --build
 ```
 
-Open <http://localhost:4200>. Compose starts PostgreSQL, the MQTT simulator, the API and the Angular development server. The API applies Drizzle migrations before it starts.
+Open <http://localhost:4201>. Compose starts PostgreSQL, the MQTT simulator, the API and the Angular development server. The API applies Drizzle migrations before it starts. PostgreSQL stays on the Compose network, so this stack does not need to reserve a host port for it. The API is published on host port `3001`; both host ports can be changed with `WEB_HOST_PORT` and `API_HOST_PORT`.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ Requirements: Node.js 24+, npm 11+, Docker Compose.
 ```bash
 cp .env.example .env
 npm ci
-docker compose up -d db simulator
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d db simulator
 npm run check-env
 npm run db:migrate -w @starter/api
 npm run dev
@@ -55,7 +55,7 @@ The simulator sends non-retained MQTT messages. Persistent MQTT sessions and QoS
 
 ## Next steps
 
-Add focused tests for sequence-gap reporting, alarm transitions and acknowledgement. Extend the French dashboard with live charts, threshold editing and detailed patient history. Exercise API, database and broker restarts against the actual simulator before claiming stronger delivery guarantees.
+Add focused tests for sequence-gap reporting, alarm transitions and acknowledgement. Add API integration tests for acknowledgement and simulator commands, then exercise API, database and broker restarts against the actual simulator before claiming stronger delivery guarantees.
 
 ## AI use
 
